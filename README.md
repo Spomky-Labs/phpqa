@@ -72,7 +72,7 @@ Replace `<version>` with one of the supported PHP versions below.
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `PHP_VERSION` | `8.4` | PHP version (`8.2`, `8.3`, `8.4`, `8.5`) |
+| `PHP_VERSION` | `8.4` | PHP version (`8.2` to `8.6`), or `X.Y-rc` for a version in pre-release (`8.7-rc`) |
 | `DEBIAN_RELEASE` | `trixie` | Debian release used for both build and runtime stages |
 
 ```bash
@@ -94,7 +94,13 @@ The following versions are available as tags:
 | 8.2 | `8.2`, `8.2-amd64`, `8.2-arm64`, `8.2-<sha>`, `8.2-latest` (main branch only) |
 | 8.3 | `8.3`, `8.3-amd64`, `8.3-arm64`, `8.3-<sha>`, `8.3-latest` (main branch only) |
 | 8.4 | `8.4`, `8.4-amd64`, `8.4-arm64`, `8.4-<sha>`, `8.4-latest` (main branch only) |
-| 8.5 | `8.5`, `8.5-amd64`, `8.5-arm64`, `8.5-<sha>` (build may fail, experimental) |
+| 8.5 | `8.5`, `8.5-amd64`, `8.5-arm64`, `8.5-<sha>` |
+| 8.6 | `8.6`, `8.6-amd64`, `8.6-arm64`, `8.6-<sha>` |
+| 8.7 | `8.7`, `8.7-amd64`, `8.7-arm64`, `8.7-<sha>` (build allowed to fail, see below) |
+
+PHP 8.7 is built from `php:8.7-rc-cli` while it is in pre-release, and from `php:8.7-cli` once
+8.7.0 is out (`scripts/php-base-version.sh`). Docker Hub publishes `php:8.7-rc-cli` with the first
+alpha: until then the 8.7 jobs fail, which the run allows.
 
 If a release is tagged (e.g. `8.4.1`), additional tags will be pushed:
 - `8.4.1`, `8.4`, `8`
@@ -135,6 +141,13 @@ Other tools: `git`, `curl`, `wget`, `jq`, `unzip`, `openssh-client`.
 PHP extensions: amqp, apcu, bcmath, brotli, bz2, exif, gd, gettext, gmp, imagick, intl, opcache,
 pcntl, pcov, pdo_pgsql, pdo_sqlite, redis, sodium, uuid, xdebug, xsl, zip, zstd (plus the
 extensions bundled with the official PHP image).
+
+On PHP 8.6 and later, amqp, apcu, imagick, pcov, redis and xdebug are each tried alone and left
+out while no stable release of theirs builds there: `/tools/extensions-left-out.txt` names those
+an image lacks, and the first build after a release carries the extension again. mbstring is
+installed by the image, the official one compiling it in up to PHP 8.5 only. From 8.6 on, PHP is
+thread-safe (ZTS), as the official `php:X.Y-cli` image is from that version
+([docker-library/php#1686](https://github.com/docker-library/php/pull/1686)); 8.2 to 8.5 are NTS.
 
 `XDEBUG_MODE` defaults to `off`; set `XDEBUG_MODE=coverage` when collecting coverage.
 

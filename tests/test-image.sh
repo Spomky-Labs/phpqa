@@ -87,9 +87,12 @@ echo ""
 # Test 8: Check PHP extensions
 echo "✓ Test 8: Checking essential PHP extensions..."
 EXTENSIONS=("xdebug" "intl" "zip" "gd" "pdo_pgsql" "redis" "apcu")
+LEFT_OUT=$(docker run --rm "${IMAGE_NAME}" cat /tools/extensions-left-out.txt)
 for ext in "${EXTENSIONS[@]}"; do
     if docker run --rm "${IMAGE_NAME}" php -m | grep -q "^${ext}$"; then
         echo "  ✅ ${ext} extension is loaded"
+    elif grep -qx "${ext}" <<< "${LEFT_OUT}"; then
+        echo "  ⚠️  ${ext} extension is left out: no stable release of it builds on PHP ${PHP_VERSION} yet"
     else
         echo "  ❌ ${ext} extension is NOT loaded"
         exit 1
