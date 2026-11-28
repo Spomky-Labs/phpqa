@@ -20,10 +20,10 @@ RUN set -eux; \
 # ------------------------------------------------------------
 ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/install-php-extensions
 RUN set -eux; \
+	# mbstring is compiled into the official image up to PHP 8.5 only, which installs PECL there and not after
+	# (docker-library/php#1554).
 	install-php-extensions \
 		@composer \
-		amqp \
-		apcu \
 		bcmath \
 		brotli \
 		bz2 \
@@ -31,18 +31,28 @@ RUN set -eux; \
 		gd \
 		gettext \
 		gmp \
-		imagick \
 		intl \
+		mbstring \
 		opcache \
 		pcntl \
-		pcov \
 		pdo_pgsql \
-		redis \
 		uuid \
-		xdebug \
 		xsl \
 		zip \
-		zstd
+		zstd; \
+	# No stable release of these builds on PHP 8.6 yet. From 8.6 on, each is tried alone and left out while it fails,
+	# so that the first build after its release carries it; /tools/extensions-left-out.txt names those left out.
+	lagging="amqp apcu imagick pcov redis xdebug"; \
+	mkdir -p /tools; \
+	touch /tools/extensions-left-out.txt; \
+	if php -r 'exit(PHP_VERSION_ID >= 80600 ? 0 : 1);'; then \
+		for extension in $lagging; do \
+			install-php-extensions "$extension" || echo "$extension" >> /tools/extensions-left-out.txt; \
+		done; \
+	else \
+		install-php-extensions $lagging; \
+	fi; \
+	cat /tools/extensions-left-out.txt
 
 # ------------------------------------------------------------
 # QA tools (Composer, isolated per tool with bamarni/composer-bin-plugin)
@@ -254,8 +264,9 @@ EOF
 # Smoke test + permissions for the non-root CI user (1001)
 # ------------------------------------------------------------
 RUN set -eux; \
-	php -m | grep -qi '^xdebug$'; \
-	php -m | grep -qi '^imagick$'; \
+	for extension in xdebug imagick; do \
+		php -m | grep -qix "$extension" || grep -qx "$extension" /tools/extensions-left-out.txt; \
+	done; \
 	composer --version; \
 	su -s /bin/sh -c 'HOME=/tmp /usr/local/bin/castor --version' nobody; \
 	phpstan --version; \

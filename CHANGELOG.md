@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- PHP 8.6 images (`8.6`, `8.6-amd64`, `8.6-arm64`, `8.6-<sha>`), built and tested like 8.2 to 8.5.
+  A failure on 8.5 now fails the run: the version allowed to fail is the next one, 8.7.
+- From PHP 8.6 on, amqp, apcu, imagick, pcov, redis and xdebug are each tried alone and left out
+  while no stable release of theirs builds there, `/tools/extensions-left-out.txt` naming those an
+  image lacks. mbstring is installed by the image, the official one compiling it in up to 8.5 only.
+  From 8.6 on, PHP is thread-safe (ZTS), as the official `php:X.Y-cli` image is from that version.
+- PHP 8.7 images, allowed to fail. `scripts/php-base-version.sh` builds them on `php:8.7-rc-cli`
+  while 8.7 is in pre-release and on `php:8.7-cli` once it is out; before the first alpha, Docker
+  Hub has neither and the 8.7 jobs fail.
 - Mago 1.50.0 (`/tools/mago`), the formatter, linter and analyzer of Carthage Software.
   Static musl binary, amd64 and arm64, pinned by the `MAGO_VERSION` build argument.
   The image carried Mago 1.46.0 through `jakzal/phpqa`; the lean rewrite dropped it.
