@@ -234,7 +234,9 @@ COPY --from=build /runtime-deps.txt /tmp/runtime-deps.txt
 # see them. ImageMagick runs gs to read a PDF: without it Imagick lists PDF among its formats and fails on every PDF
 # it reads ("FailedToExecuteCommand 'gs'"), and a test of code that splits or renders a PDF cannot run. imagemagick
 # brings the `magick` command line, for code that converts images in a separate process rather than through Imagick
-# (to keep Ghostscript out of the PHP process, for one): its tests need it too.
+# (to keep Ghostscript out of the PHP process, for one): its tests need it too. gpg and gpg-agent are programs too:
+# code that signs or encrypts in OpenPGP runs `gpg` (Symfony Mime's PgpSigner and PgpEncrypter, for one), and gpg
+# hands every operation on a secret key to gpg-agent, which apt leaves out under --no-install-recommends.
 RUN set -eux; \
 	apt-get update; \
 	apt-get install -y --no-install-recommends \
@@ -242,6 +244,8 @@ RUN set -eux; \
 		curl \
 		ghostscript \
 		git \
+		gpg \
+		gpg-agent \
 		imagemagick \
 		jq \
 		openssh-client \
@@ -277,6 +281,7 @@ RUN set -eux; \
 	composer --version; \
 	gs --version; \
 	magick -version; \
+	gpg --version; \
 	su -s /bin/sh -c 'HOME=/tmp /usr/local/bin/castor --version' nobody; \
 	phpstan --version; \
 	ecs --version; \
