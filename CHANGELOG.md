@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Ghostscript (`gs`). ImageMagick runs it to read a PDF, so Imagick listed PDF among its formats and
+  failed on every PDF it was given (`FailedToExecuteCommand 'gs'`): a test of code that splits or
+  renders a PDF could not run in the image.
 - PHP 8.6 images (`8.6`, `8.6-amd64`, `8.6-arm64`, `8.6-<sha>`), built and tested like 8.2 to 8.5.
   A failure on 8.5 now fails the run: the version allowed to fail is the next one, 8.7.
 - From PHP 8.6 on, amqp, apcu, imagick, pcov, redis and xdebug are each tried alone and left out

@@ -136,7 +136,7 @@ ship its own copy in `vendor/bin`:
 | `mago` (static binary) | `/tools` |
 | `composer`, `castor` | `/usr/local/bin` |
 
-Other tools: `git`, `curl`, `wget`, `jq`, `unzip`, `openssh-client`.
+Other tools: `git`, `curl`, `wget`, `jq`, `unzip`, `openssh-client`, `gs` (Ghostscript, which ImageMagick runs to read a PDF).
 
 PHP extensions: amqp, apcu, bcmath, brotli, bz2, exif, gd, gettext, gmp, imagick, intl, opcache,
 pcntl, pcov, pdo_pgsql, pdo_sqlite, redis, sodium, uuid, xdebug, xsl, zip, zstd (plus the
