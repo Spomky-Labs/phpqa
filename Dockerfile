@@ -230,9 +230,11 @@ ENV COMPOSER_HOME=/tools/.composer \
 	XDEBUG_MODE=off
 
 COPY --from=build /runtime-deps.txt /tmp/runtime-deps.txt
-# ghostscript is not a library of PHP nor of an extension, so the ldd scan above does not see it: ImageMagick runs
-# it as a program to read a PDF. Without it Imagick lists PDF among its formats and fails on every PDF it reads
-# ("FailedToExecuteCommand 'gs'"), and a test of code that splits or renders a PDF cannot run.
+# ghostscript and imagemagick are programs, not libraries of PHP nor of an extension, so the ldd scan above does not
+# see them. ImageMagick runs gs to read a PDF: without it Imagick lists PDF among its formats and fails on every PDF
+# it reads ("FailedToExecuteCommand 'gs'"), and a test of code that splits or renders a PDF cannot run. imagemagick
+# brings the `magick` command line, for code that converts images in a separate process rather than through Imagick
+# (to keep Ghostscript out of the PHP process, for one): its tests need it too.
 RUN set -eux; \
 	apt-get update; \
 	apt-get install -y --no-install-recommends \
@@ -240,6 +242,7 @@ RUN set -eux; \
 		curl \
 		ghostscript \
 		git \
+		imagemagick \
 		jq \
 		openssh-client \
 		unzip \
@@ -273,6 +276,7 @@ RUN set -eux; \
 	done; \
 	composer --version; \
 	gs --version; \
+	magick -version; \
 	su -s /bin/sh -c 'HOME=/tmp /usr/local/bin/castor --version' nobody; \
 	phpstan --version; \
 	ecs --version; \

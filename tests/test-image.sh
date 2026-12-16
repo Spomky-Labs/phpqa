@@ -17,7 +17,7 @@ echo ""
 
 # Test 2: Check essential tools
 echo "✓ Test 2: Checking essential tools..."
-TOOLS=("tar" "git" "curl" "wget" "composer" "php" "castor" "gs")
+TOOLS=("tar" "git" "curl" "wget" "composer" "php" "castor" "gs" "magick")
 for tool in "${TOOLS[@]}"; do
     if docker run --rm "${IMAGE_NAME}" which "$tool" > /dev/null 2>&1; then
         echo "  ✅ $tool is installed"
