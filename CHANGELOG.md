@@ -45,6 +45,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Two runs on main no longer overlap. Both pushed the same `<version>-<arch>` tags, and each manifest
+  assembled whatever those tags held when it ran: merging two pull requests a few seconds apart left
+  `8.2` on arm64 with the image of the older commit, without Ghostscript or ImageMagick. The runs of
+  a branch now wait for one another, and a new commit of a pull request cancels the run of the one
+  before.
 - A pull request no longer publishes anything. It pushed its images and moved the published tags
   (`8.5`, `latest`, ...) before anyone had merged it. It now builds two versions, the oldest and the
   newest released one (Docker Hub publishes `php:X.Y-cli`), for amd64 only, loads them into the
