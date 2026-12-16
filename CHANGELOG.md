@@ -40,6 +40,16 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- A pull request no longer publishes anything. It pushed its images and moved the published tags
+  (`8.5`, `latest`, ...) before anyone had merged it. It now builds each version for amd64 only,
+  loads it into the runner and runs `tests/test-image.sh` on it (which takes a local image as its
+  second argument). arm64, the manifests and the tags are left to main, the weekly build and a
+  manual run.
+- The build cache works. `docker buildx build` in a `run` step had no access to the cache of GitHub
+  Actions, so `--cache-to=type=gha` wrote nothing and every build compiled every extension again
+  (about four of its five minutes). `crazy-max/ghaction-github-runtime` hands it that access, and
+  each version and architecture keeps a cache of its own instead of replacing the others'. The weekly
+  build reads no cache, so it still installs the packages of the week.
 - `castor` is now installed as a static binary, so it also works on the PHP 8.2 and 8.3
   images (the PHAR requires PHP >= 8.4 and was broken there).
 

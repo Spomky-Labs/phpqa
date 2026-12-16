@@ -55,6 +55,9 @@ jobs:
         id: scheduled
         run: echo "is_scheduled=${{ github.event_name == 'schedule' }}" >> "$GITHUB_OUTPUT"
 
+  # A pull request builds each version for amd64 only, loads it into the runner and tests it there: it
+  # pushes nothing, so a change that is not merged never reaches the published tags. arm64, the manifests
+  # and the tests of the published images run on main, on the weekly schedule and on a manual run.
   build-amd64:
     needs: prepare
     runs-on: ubuntu-latest
@@ -69,26 +72,55 @@ jobs:
         with:
           install: true
           driver-opts: image=moby/buildkit:latest
+      # docker buildx reaches the cache of GitHub Actions only with the runtime token and URLs that the runner
+      # hands to actions, not to `run` steps: without them --cache-to wrote nothing, and every build compiled
+      # every extension again.
+      - uses: crazy-max/ghaction-github-runtime@v4
       - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push AMD64
+      - name: Build AMD64
+        env:
+          EVENT: ${{ github.event_name }}
+          PHP: ${{ matrix.php }}
+          PUBLISHED: ${{ needs.prepare.outputs.image_name }}:${{ matrix.php }}-amd64
         run: |
-          IMAGE=${{ needs.prepare.outputs.image_name }}:${{ matrix.php }}-amd64
-          PHP_BASE=$(./scripts/php-base-version.sh "${{ matrix.php }}")
+          PHP_BASE=$(./scripts/php-base-version.sh "$PHP")
+          SCOPE="amd64-$PHP"
+          # Each version and architecture keeps a cache of its own: under the one scope they shared, each build
+          # replaced the cache of the others. The weekly build reads none, so that it installs the packages of
+          # the week, and leaves its own behind. A pull request reads what main wrote and writes nothing.
+          if [[ "$EVENT" == "schedule" ]]; then
+            CACHE=(--no-cache)
+          else
+            CACHE=(--cache-from="type=gha,scope=$SCOPE")
+          fi
+          if [[ "$EVENT" == "pull_request" ]]; then
+            OUTPUT=(--load -t "phpqa:$PHP")
+          else
+            OUTPUT=(--cache-to="type=gha,mode=max,scope=$SCOPE" --push -t "$PUBLISHED")
+          fi
           docker buildx build \
             --platform=linux/amd64 \
-            --build-arg PHP_VERSION=$PHP_BASE \
+            --build-arg PHP_VERSION="$PHP_BASE" \
             --label org.opencontainers.image.description="${{ env.DESCRIPTION }}" \
-            --cache-from=type=gha \
-            --cache-to=type=gha,mode=max \
-            --push \
-            -t $IMAGE .
+            "${CACHE[@]}" \
+            "${OUTPUT[@]}" \
+            .
+      - name: Test the image
+        if: github.event_name == 'pull_request'
+        env:
+          PHP: ${{ matrix.php }}
+        run: |
+          chmod +x tests/test-image.sh
+          ./tests/test-image.sh "$PHP" "phpqa:$PHP"
 
   build-arm64:
     needs: prepare
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-22.04-arm
     strategy:
       fail-fast: false
@@ -101,26 +133,38 @@ jobs:
         with:
           install: true
           driver-opts: image=moby/buildkit:latest
+      - uses: crazy-max/ghaction-github-runtime@v4
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push ARM64
+      - name: Build ARM64
+        env:
+          EVENT: ${{ github.event_name }}
+          PHP: ${{ matrix.php }}
+          PUBLISHED: ${{ needs.prepare.outputs.image_name }}:${{ matrix.php }}-arm64
         run: |
-          IMAGE=${{ needs.prepare.outputs.image_name }}:${{ matrix.php }}-arm64
-          PHP_BASE=$(./scripts/php-base-version.sh "${{ matrix.php }}")
+          PHP_BASE=$(./scripts/php-base-version.sh "$PHP")
+          SCOPE="arm64-$PHP"
+          if [[ "$EVENT" == "schedule" ]]; then
+            CACHE=(--no-cache)
+          else
+            CACHE=(--cache-from="type=gha,scope=$SCOPE")
+          fi
           docker buildx build \
             --platform=linux/arm64 \
-            --build-arg PHP_VERSION=$PHP_BASE \
+            --build-arg PHP_VERSION="$PHP_BASE" \
             --label org.opencontainers.image.description="${{ env.DESCRIPTION }}" \
-            --cache-from=type=gha \
-            --cache-to=type=gha,mode=max \
+            "${CACHE[@]}" \
+            --cache-to="type=gha,mode=max,scope=$SCOPE" \
             --push \
-            -t $IMAGE .
+            -t "$PUBLISHED" \
+            .
 
   manifest:
     needs: [build-amd64, build-arm64, prepare]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -173,6 +217,7 @@ jobs:
 
   test:
     needs: [manifest, prepare]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
