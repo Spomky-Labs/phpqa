@@ -41,10 +41,11 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - A pull request no longer publishes anything. It pushed its images and moved the published tags
-  (`8.5`, `latest`, ...) before anyone had merged it. It now builds each version for amd64 only,
-  loads it into the runner and runs `tests/test-image.sh` on it (which takes a local image as its
-  second argument). arm64, the manifests and the tags are left to main, the weekly build and a
-  manual run.
+  (`8.5`, `latest`, ...) before anyone had merged it. It now builds two versions, the oldest and the
+  newest released one (Docker Hub publishes `php:X.Y-cli`), for amd64 only, loads them into the
+  runner and runs `tests/test-image.sh` on them (which takes a local image as its second argument).
+  arm64, the other versions, the manifests and the tags are left to main, the weekly build and a
+  manual run. The versions are listed once, in the `prepare` job, instead of in each matrix.
 - The build cache works. `docker buildx build` in a `run` step had no access to the cache of GitHub
   Actions, so `--cache-to=type=gha` wrote nothing and every build compiled every extension again
   (about four of its five minutes). `crazy-max/ghaction-github-runtime` hands it that access, and

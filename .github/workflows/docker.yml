@@ -24,6 +24,7 @@ jobs:
       short_sha: ${{ steps.sha.outputs.short }}
       image_name: ${{ steps.normalize.outputs.name }}
       is_scheduled: ${{ steps.scheduled.outputs.is_scheduled }}
+      versions: ${{ steps.versions.outputs.list }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,16 +56,41 @@ jobs:
         id: scheduled
         run: echo "is_scheduled=${{ github.event_name == 'schedule' }}" >> "$GITHUB_OUTPUT"
 
-  # A pull request builds each version for amd64 only, loads it into the runner and tests it there: it
-  # pushes nothing, so a change that is not merged never reaches the published tags. arm64, the manifests
-  # and the tests of the published images run on main, on the weekly schedule and on a manual run.
+      # The versions of PHP the image is built for. A pull request builds the oldest one and the newest
+      # that is released (Docker Hub publishes php:X.Y-cli, not only its release candidates).
+      - name: Versions to build
+        id: versions
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          ALL='["8.2", "8.3", "8.4", "8.5", "8.6", "8.7"]'
+          if [[ "$EVENT" != "pull_request" ]]; then
+            echo "list=$(jq -c . <<< "$ALL")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          NEWEST=""
+          for version in $(jq -r 'reverse | .[]' <<< "$ALL"); do
+            if [[ "$(./scripts/php-base-version.sh "$version" 2> /dev/null)" == "$version" ]]; then
+              NEWEST="$version"
+              break
+            fi
+          done
+          if [[ -z "$NEWEST" ]]; then
+            echo "None of $ALL is released on Docker Hub." >&2
+            exit 1
+          fi
+          echo "list=$(jq -c --arg newest "$NEWEST" '[first, $newest] | unique' <<< "$ALL")" >> "$GITHUB_OUTPUT"
+
+  # A pull request builds its two versions for amd64 only, loads them into the runner and tests them there:
+  # it pushes nothing, so a change that is not merged never reaches the published tags. arm64, the
+  # manifests and the tests of the published images run on main, on the weekly schedule and on a manual run.
   build-amd64:
     needs: prepare
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: [8.2, 8.3, 8.4, 8.5, 8.6, 8.7]
+        php: ${{ fromJSON(needs.prepare.outputs.versions) }}
     continue-on-error: ${{ matrix.php == '8.7' }}
     steps:
       - uses: actions/checkout@v4
@@ -125,7 +151,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: [8.2, 8.3, 8.4, 8.5, 8.6, 8.7]
+        php: ${{ fromJSON(needs.prepare.outputs.versions) }}
     continue-on-error: ${{ matrix.php == '8.7' }}
     steps:
       - uses: actions/checkout@v4
@@ -169,7 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: [8.2, 8.3, 8.4, 8.5, 8.6, 8.7]
+        php: ${{ fromJSON(needs.prepare.outputs.versions) }}
     continue-on-error: ${{ matrix.php == '8.7' }}
     steps:
       - uses: docker/login-action@v3
@@ -222,7 +248,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: [8.2, 8.3, 8.4, 8.5, 8.6, 8.7]
+        php: ${{ fromJSON(needs.prepare.outputs.versions) }}
     continue-on-error: ${{ matrix.php == '8.7' }}
     steps:
       - uses: actions/checkout@v4
