@@ -9,6 +9,15 @@ on:
   schedule:
     - cron: '19 2 * * 0'
 
+# One run at a time per branch. On main the runs wait for one another rather than overlap: two of them
+# push the same <version>-<arch> tags, and each manifest assembles whatever those tags hold when it runs,
+# so the older commit could be what a tag ends up with. Waiting, the last commit is published last (a run
+# still waiting is replaced by a newer one, which holds its commits). A pull request publishes nothing,
+# and a new commit cancels the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   IMAGE_NAME_BASE: ghcr.io/${{ github.repository_owner }}/phpqa
   DESCRIPTION: "PHPQA Docker image with tools for static analysis, code style checks, and testing"
