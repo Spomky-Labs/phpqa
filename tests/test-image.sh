@@ -2,17 +2,27 @@
 
 set -e
 
+# Usage: test-image.sh [<php version> [<local image>]]
+# Without a local image, the published image of that version is pulled and tested. A pull request
+# builds an image it does not publish and names it here instead.
 PHP_VERSION=${1:-8.4}
-IMAGE_NAME="ghcr.io/spomky-labs/phpqa:${PHP_VERSION}"
+LOCAL_IMAGE=${2:-}
+IMAGE_NAME="${LOCAL_IMAGE:-ghcr.io/spomky-labs/phpqa:${PHP_VERSION}}"
 
 echo "🧪 Testing PHPQA image: ${IMAGE_NAME}"
 echo "======================================"
 echo ""
 
 # Test 1: Check if image exists
-echo "✓ Test 1: Pulling image..."
-docker pull "${IMAGE_NAME}" > /dev/null 2>&1
-echo "  ✅ Image pulled successfully"
+if [[ -n "${LOCAL_IMAGE}" ]]; then
+    echo "✓ Test 1: Finding the local image..."
+    docker image inspect "${IMAGE_NAME}" > /dev/null
+    echo "  ✅ Image found"
+else
+    echo "✓ Test 1: Pulling image..."
+    docker pull "${IMAGE_NAME}" > /dev/null 2>&1
+    echo "  ✅ Image pulled successfully"
+fi
 echo ""
 
 # Test 2: Check essential tools
